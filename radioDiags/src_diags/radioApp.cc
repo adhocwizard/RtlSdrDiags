@@ -14,6 +14,7 @@
 #include "FrequencyScanner.h"
 #include "FrequencySweeper.h"
 #include "UdpClient.h"
+#include "CircularBuffer.h"
 #include "diagUi.h"
 
 #define ENGINEERING_CONSOLE_PORT (20280)
@@ -37,6 +38,11 @@ static UdpClient *networkInterfacePtr;
 // An indicator that PCM data should be sent to stdout.
 static int stdoutFlag;
 
+// Circular buffer support.
+static uint32_t moduloCounter;
+static uint8_t *pcmBufferPtr;
+static uint8_t pcmBuffer[32768];
+
 extern bool diagUi_timeToExit;
 
 //_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/
@@ -45,6 +51,7 @@ extern bool diagUi_timeToExit;
 Radio *diagUi_radioPtr;
 FrequencyScanner *diagUi_frequencyScannerPtr;
 FrequencySweeper *diagUi_frequencySweeperPtr;
+CircularBuffer *diagUi_pcmBufferPtr;
 //_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/
 
 //*************************************************************************
@@ -112,17 +119,30 @@ FrequencySweeper *diagUi_frequencySweeperPtr;
 *****************************************************************************/
 static void processPcmData(int16_t *bufferPtr,uint32_t bufferLength)
 {
+  uint32_t count;
 
-  if (stdoutFlag)
+  // Increment.
+  moduloCounter = (moduloCounter + 1) % 4;
+
+  // Buffer the next block that arrived.
+  count = diagUi_pcmBufferPtr->writeData((uint8_t *)bufferPtr,bufferLength*2);
+
+  if (moduloCounter == 0)
   {
-    // Write PCM data to stdout.
-    fwrite(bufferPtr,2,bufferLength,stdout);
+    // Retrieve data.
+    count = diagUi_pcmBufferPtr->readData(&pcmBufferPtr,4096,0);
+
+    if (stdoutFlag)
+    {
+      // Write PCM data to stdout.
+      fwrite(pcmBuffer,2,count/2,stdout);
+    } // if
+    else
+    {
+      // Send the PCM data to the host computer.
+      networkInterfacePtr->sendData(pcmBuffer,count);
+    } // else
   } // if
-  else
-  {
-    // Send the PCM data to the host computer.
-    networkInterfacePtr->sendData(bufferPtr,2*bufferLength);
-  } // else
 
   return;
 
@@ -275,6 +295,13 @@ int main(int argc,char **argv)
   receiveFrequency = 162550000;
   sampleRate = 256000;
 
+  // Initial values for circular buffer support.
+  moduloCounter = 0;
+  pcmBufferPtr = pcmBuffer;
+
+  // Instantiate a circular buffer.
+  diagUi_pcmBufferPtr = new CircularBuffer(32768);
+
   // Instatiate a UDP client.
   networkInterfacePtr = new UdpClient(hostIpAddress,hostPcmPort);
 
@@ -327,6 +354,11 @@ int main(int argc,char **argv)
   if (networkInterfacePtr != 0)
   {
     delete networkInterfacePtr;
+  } // if
+
+  if (diagUi_pcmBufferPtr != 0)
+  {
+    delete diagUi_pcmBufferPtr;
   } // if
 
   if (diagUi_radioPtr != 0)

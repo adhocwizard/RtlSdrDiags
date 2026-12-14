@@ -5,5 +5,5 @@
 # An rtl-sdr dongle is used for the IQ samples that are presented to
 # the rtl_fm program.
 #**********************************************************************
-netcat -l -u -p 8000 | aplay -f S16_LE -r 8000
+netcat -l -u -p 8000 | aplay -f S16_LE -r 8000 -B 2000000
 

@@ -24,12 +24,14 @@
 #include "diagUi.h"
 #include "console.h"
 #include "TcpServer.h"
+#include "CircularBuffer.h"
 
 using namespace std;
 
 extern Radio *diagUi_radioPtr;
 extern FrequencyScanner *diagUi_frequencyScannerPtr;
 extern FrequencySweeper *diagUi_frequencySweeperPtr;
+extern CircularBuffer *diagUi_pcmBufferPtr;
 
 /************************************************************************/
 /* general defines                                                      */
@@ -93,7 +95,8 @@ static void cmdSetAgcDeadband(char *bufferPtr);
 static void cmdSetAgcBlank(char *bufferPtr);
 static void cmdSetAgcAlpha(char *bufferPtr);
 static void cmdSetAgcLevel(char *bufferPtr);
-static void cmdGetAgcInfo(char *buffeerPtr);
+static void cmdGetAgcInfo(char *bufferPtr);
+static void cmdGetPcmInfo(char *bufferPtr);
 static void cmdSetRxFrequency(char *bufferPtr);
 static void cmdSetRxBandwidth(char *bufferPtr);
 static void cmdSetRxSampleRate(char *bufferPtr);
@@ -156,6 +159,7 @@ static const commandEntry commandTable[] =
   {"set","agcalpha",cmdSetAgcAlpha},         // set agcalpha alpha
   {"set","agclevel",cmdSetAgcLevel},         // set agclevel level
   {"get","agcinfo",cmdGetAgcInfo},           // get agcinfo
+  {"get","pcminfo",cmdGetPcmInfo},           // get pcminfo
   {"set","rxfrequency",cmdSetRxFrequency},   // set rxfrequency frequency
   {"set","rxbandwidth",cmdSetRxBandwidth},   // set rxbandwidth bandwidth 
   {"set","rxsamplerate",cmdSetRxSampleRate}, // set rxsamplerate samplerate 
@@ -1348,6 +1352,44 @@ static void cmdGetAgcInfo(char *buffeerPtr)
   return;
 
 } // cmdGetAgcInfo
+
+/*****************************************************************************
+
+  Name: cmdGetPcmInfo
+
+  Purpose: The purpose of this function is to display the PCM ring buffer
+  information in the receiver.
+
+  The syntax for the corresponding command is the following:
+
+    "get pcminfo"
+
+  Calling Sequence: cmdGetPcmInfo(bufferPtr)
+
+  Inputs:
+
+    bufferPtr - A pointer to the command parameters.
+
+  Outputs:
+
+    None.
+
+*****************************************************************************/
+static void cmdGetPcmInfo(char *buffeerPtr)
+{
+  char *displayBufferPtr;
+  char displayBuffer[32768];
+
+  // ReFerence the buffer.
+  displayBufferPtr = displayBuffer;
+
+  // Retrieve and display the data.
+  diagUi_pcmBufferPtr->displayInternalInformation(&displayBufferPtr);
+  nprintf(stderr,"%s",displayBuffer);
+
+  return;
+
+} // cmdGetPcmInfo
 
 /*****************************************************************************
 
@@ -2637,9 +2679,6 @@ static void cmdExitSystem(char *bufferPtr)
 static void cmdHelp(void)
 {
 
-  nprintf(stderr,"\nset demodmode <mode: [0 (None) | 1 (AM) | 2 (FM)\n"
-                   "                      | 3 (WBFM)] | 4 (LSB) | 5 (USB)>]\n");
-
   nprintf(stderr,"set amdemodgain <gain>\n");
   nprintf(stderr,"set fmdemodgain <gain>\n");
   nprintf(stderr,"set wbfmdemodgain <gain>\n");
@@ -2682,6 +2721,7 @@ static void cmdHelp(void)
   nprintf(stderr,"get fscaninfo\n");
   nprintf(stderr,"get sweeperinfo\n");
   nprintf(stderr,"get agcinfo\n");
+  nprintf(stderr,"get pcminfo\n");
   nprintf(stderr,"select vfourblogradio\n");
   nprintf(stderr,"select normalradio\n");
   nprintf(stderr,

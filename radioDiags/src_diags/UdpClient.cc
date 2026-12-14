@@ -34,8 +34,8 @@ UdpClient::UdpClient(char *ipAddressPtr,int port)
   int bufferLength;
   int status;
 
-  // This size interoperates with netcat.
-  maxPayloadLength = 2048;
+  // Keep it sane.
+  maxPayloadLength = 16384;
 
   // Let's make a large enough buffer.
   bufferLength = 32768;
