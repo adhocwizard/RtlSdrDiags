@@ -30,6 +30,7 @@ struct MyParameters
   int *hostPortPtr;
   int *hostPcmPortPtr;
   int *stdoutFlagPtr;
+  uint32_t *moduloFactorPtr;
 };
 
 // We're sending PCM data via UDP.
@@ -39,6 +40,8 @@ static UdpClient *networkInterfacePtr;
 static int stdoutFlag;
 
 // Circular buffer support.
+static uint32_t moduloFactor;
+static uint32_t udpPayloadLength;
 static uint32_t moduloCounter;
 static uint8_t *pcmBufferPtr;
 static uint8_t pcmBuffer[32768];
@@ -122,7 +125,7 @@ static void processPcmData(int16_t *bufferPtr,uint32_t bufferLength)
   uint32_t count;
 
   // Increment.
-  moduloCounter = (moduloCounter + 1) % 4;
+  moduloCounter = (moduloCounter + 1) % moduloFactor;
 
   // Buffer the next block that arrived.
   count = diagUi_pcmBufferPtr->writeData((uint8_t *)bufferPtr,bufferLength*2);
@@ -130,7 +133,7 @@ static void processPcmData(int16_t *bufferPtr,uint32_t bufferLength)
   if (moduloCounter == 0)
   {
     // Retrieve data.
-    count = diagUi_pcmBufferPtr->readData(&pcmBufferPtr,4096,0);
+    count = diagUi_pcmBufferPtr->readData(&pcmBufferPtr,udpPayloadLength,0);
 
     if (stdoutFlag)
     {
@@ -193,6 +196,9 @@ bool getUserArguments(int argc,char **argv,struct MyParameters parameters)
 
   // Default to a network connection for PCM data.
   *parameters.stdoutFlagPtr = 0;
+
+  // Default to sending a 1024 byte UDP payload for PCM data.
+  *parameters.moduloFactorPtr =  1;
   //_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/
 
   // Set up for loop entry.
@@ -204,7 +210,7 @@ bool getUserArguments(int argc,char **argv,struct MyParameters parameters)
   while (!done)
   {
     // Retrieve the next option.
-    opt = getopt(argc,argv,"a:p:P:sh");
+    opt = getopt(argc,argv,"a:p:m:sh");
 
     switch (opt)
     {
@@ -222,10 +228,23 @@ bool getUserArguments(int argc,char **argv,struct MyParameters parameters)
         break;
       } // case
 
-      case 'P':
+      case 'm':
       {
         // Retrieve the host listener port.
-        *parameters.hostPcmPortPtr = atoi(optarg);
+        *parameters.moduloFactorPtr = atoi(optarg);
+
+        // Keep it sane.
+        if (*parameters.moduloFactorPtr < 1)
+        {
+          *parameters.moduloFactorPtr = 1;
+        } // if
+        else
+        {
+          if (*parameters.moduloFactorPtr > 16)
+          {
+            *parameters.moduloFactorPtr = 16;
+          } // if
+        } // else
         break;
       } // case
 
@@ -240,7 +259,7 @@ bool getUserArguments(int argc,char **argv,struct MyParameters parameters)
       {
         // Display usage.
         fprintf(stderr,"./radioDiags -a <hostIpAddress: x.x.x.x> "
-                "-p <hostPort> -P <hostPcmPort> -s\n");
+                "-p <hostPort> -P <hostPcmPort> -m <modulofactor -s\n");
 
         // Indicate that program must be exited.
         exitProgram = true;
@@ -282,6 +301,7 @@ int main(int argc,char **argv)
   parameters.hostPcmPortPtr = &hostPcmPort;
   parameters.hostIpAddressPtr = hostIpAddress;
   parameters.stdoutFlagPtr = &stdoutFlag;
+  parameters.moduloFactorPtr = &moduloFactor;
 
   // Retrieve the system parameters.
   exitProgram = getUserArguments(argc,argv,parameters);
@@ -298,6 +318,9 @@ int main(int argc,char **argv)
   // Initial values for circular buffer support.
   moduloCounter = 0;
   pcmBufferPtr = pcmBuffer;
+
+  // Quantize the UDP payload length to multiples of 1024 bytes.
+  udpPayloadLength = 1024 * moduloFactor;
 
   // Instantiate a circular buffer.
   diagUi_pcmBufferPtr = new CircularBuffer(32768);
