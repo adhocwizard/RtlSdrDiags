@@ -16,12 +16,19 @@
 
     bufferSizeInBytes - The size of the buffer.
 
+    lockWriter - If true the writer function is to be locked.
+
+    lockReader - If true the reader function is to be locked.
+
   Outputs:
   
     None.
   
 *************************************************************************/
-CircularBuffer::CircularBuffer(uint32_t bufferSizeInBytes)
+CircularBuffer::CircularBuffer(
+  uint32_t bufferSizeInBytes,
+  bool lockWriter,
+  bool lockReader)
 {
 
   if ((bufferSizeInBytes % 2) != 0)
@@ -41,6 +48,9 @@ CircularBuffer::CircularBuffer(uint32_t bufferSizeInBytes)
 
   // Allocate storage.
   bufferPtr = new uint8_t [bufferSizeInBytes];
+
+  this->lockWriter = lockWriter;
+  this->lockReader = lockReader;
 
   // Set to an empty state.
   writerIndex = 0;
@@ -106,19 +116,24 @@ CircularBuffer::~CircularBuffer(void)
     bufferPtr - A pointer to the input buffer.
     
     byteCount - The number of bytes to write.
-      
+
   Outputs:
 
     count - The number of bytes written.
   
 *************************************************************************/
-uint32_t CircularBuffer::writeData(uint8_t *bufferPtr,uint32_t byteCount)
+uint32_t CircularBuffer::writeData(
+  uint8_t *bufferPtr,
+  uint32_t byteCount)
 {
   uint32_t bytesToTop;
   uint32_t remainingBytes;
 
-  // Acquire the lock.
-  pthread_mutex_lock(&lock);
+  if (lockWriter)
+  {
+    // Acquire the lock.
+    pthread_mutex_lock(&lock);
+  } // if
 
   if (availableSpace < byteCount)
   {
@@ -161,8 +176,11 @@ uint32_t CircularBuffer::writeData(uint8_t *bufferPtr,uint32_t byteCount)
   bytesStored += byteCount;
   bytesWritten += byteCount;
 
-  // Release the lock.
-  pthread_mutex_unlock(&lock);
+  if (lockWriter)
+  {
+    // Release the lock.
+    pthread_mutex_unlock(&lock);
+  } // if
  
   return (byteCount);
   
@@ -201,8 +219,11 @@ uint32_t CircularBuffer::readData(
   uint32_t remainingBytes;
   uint32_t bytesToAdd;
 
-  // Acquire the lock.
-  pthread_mutex_lock(&lock);
+  if (lockReader)
+  {
+    // Acquire the lock.
+    pthread_mutex_lock(&lock);
+  } // if
 
   // Clear.
   bytesToAdd = 0;
@@ -257,8 +278,11 @@ uint32_t CircularBuffer::readData(
   bytesStored -= byteCount;
   bytesRead += byteCount;
 
-  // Release the lock.
-  pthread_mutex_unlock(&lock);
+  if (lockReader)
+  {
+    // Release the lock.
+    pthread_mutex_unlock(&lock);
+  } // if
  
   return (byteCount + bytesToAdd);
   
@@ -327,6 +351,12 @@ void CircularBuffer::displayInternalInformation(char **displayBufferPtrPtr)
   p += n;
 
   n = sprintf(p,"Bytes Added            : %u\n",bytesAdded);
+  p += n;
+
+  n = sprintf(p,"Lock Writer            : %d\n",lockWriter);
+  p += n;
+
+  n = sprintf(p,"LockReader             : %d\n",lockReader);
   p += n;
 
   // Terminate string.

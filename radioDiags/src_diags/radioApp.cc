@@ -126,12 +126,12 @@ static void processPcmData(int16_t *bufferPtr,uint32_t bufferLength)
   // Increment.
   moduloCounter = (moduloCounter + 1) % moduloFactor;
 
-  // Buffer the next block that arrived.
-  count = diagUi_pcmBufferPtr->writeData((uint8_t *)bufferPtr,bufferLength*2);
+  // Buffer the next block that arrived, with no write lock.
+  count = diagUi_pcmBufferPtr->writeData((uint8_t *)bufferPtr, bufferLength*2);
 
   if (moduloCounter == 0)
   {
-    // Retrieve data.
+    // Retrieve data with a read lock.
     count = diagUi_pcmBufferPtr->readData(&pcmBufferPtr,udpPayloadLength,0);
 
     if (stdoutFlag)
@@ -329,7 +329,7 @@ int main(int argc,char **argv)
   udpPayloadLength = 1024 * moduloFactor;
 
   // Instantiate a circular buffer.
-  diagUi_pcmBufferPtr = new CircularBuffer(32768);
+  diagUi_pcmBufferPtr = new CircularBuffer(32768,false,true);
 
   // Instatiate a UDP client.
   networkInterfacePtr = new UdpClient(hostIpAddress,hostPcmPort);
