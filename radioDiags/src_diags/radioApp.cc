@@ -94,8 +94,7 @@ CircularBuffer *diagUi_pcmBufferPtr;
 //
 // To run this program, type,
 //
-// ./radioApp -a hostIpAddress -p hostPort -P hostPcmPort [-s]
-//
+// ./radioApp -a hostIpAddress -p hostPort -P hostPcmPort -m moduloFactor -s
 //
 // Anyway, enjoy! Chris G.06/06/2017
 //*************************************************************************
@@ -225,6 +224,13 @@ bool getUserArguments(int argc,char **argv,struct MyParameters parameters)
       {
         // Retrieve the host listener port.
         *parameters.hostPortPtr = atoi(optarg);
+        break;
+      } // case
+
+      case 'P':
+      {
+        // Retrieve the host listener port.
+        *parameters.hostPcmPortPtr = atoi(optarg);
         break;
       } // case
 
